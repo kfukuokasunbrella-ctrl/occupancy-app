@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>入居率管理システム v1.17b</title><link rel="stylesheet" href="css/style.css"></head>
+<body class="app-unloaded"><div class="app-shell">
+<aside class="sidebar"><div class="logo"><span class="logo-icon">⌂</span><span>入居管理<br><small>OPERATIONS</small></span></div>
+<nav id="nav">
+<button class="nav-item active" data-view="dashboard"><span>▦</span> ダッシュボード</button>
+<button class="nav-item" data-view="nursing"><span>▥</span> ナーシング入退居分析</button>
+<button class="nav-item" data-view="rooms"><span>▤</span> 居室マスタ</button>
+<button class="nav-item" data-view="exits"><span>▣</span> 退居・原状回復</button>
+<button class="nav-item" data-view="leads"><span>◈</span> 見学・進捗管理</button>
+<button class="nav-item" data-view="salesvisits"><span>⌖</span> 営業訪問</button>
+<button class="nav-item" data-view="destinations"><span>▣</span> 訪問先マスタ</button>
+<button class="nav-item" data-view="meeting"><span>☰</span> 会議設定・確定</button>
+<button class="nav-item" data-view="data"><span>⇄</span> データ管理</button></nav>
+<div class="sidebar-foot"><div class="version-chip">VERSION 1.17b</div><div>ローカルCSV連携<br>サーバーDB不要</div></div>
+</aside>
+<main class="main"><header class="topbar"><div><div class="eyebrow">CARE OPERATIONS / OCCUPANCY INTELLIGENCE</div><h1 id="pageTitle">全社入居率ダッシュボード</h1><div class="subheading" id="pageSubtitle">営業会議の基準日に合わせて確認する集計画面</div></div>
+<div class="top-actions"><label class="role-picker">利用目的 <select id="loadModeSelect"><option value="edit">① 担当データ編集</option><option value="all">② 全社閲覧・会議</option></select></label><label class="role-picker" id="editScopeWrap">編集対象 <select id="editorScope"></select></label><span class="mode-pill" id="modePill">データ未読込</span><button class="btn btn-plain" id="connectBtn" title="標準のファイル選択画面からZIPを読み込みます">↑ データZIP読込</button><button class="btn btn-danger-outline" id="clearBtn" disabled title="現在の読込データを画面から破棄します（共有フォルダ上のZIPは削除しません）">読込データをクリア</button><button class="btn btn-primary" id="saveBtn" disabled>↓ 編集内容を保存用ZIPに出力</button></div></header>
+<div class="workspace-banner warning" id="workspaceBanner">【データ未読込】まだ業務データを読み込んでいません。社内共有フォルダの最新版ZIPを選択してください。未読込の状態では集計・編集・保存はできません。</div>
+<div class="loaded-source" id="loadedSource" role="status" aria-live="polite"><strong>読込状態：未読込</strong><span>最新の事業所ZIP・営業ZIP・本部ZIPを選択してください。</span></div>
+<div id="readCheckSummary" class="read-check-summary" hidden></div>
+<div class="content">
+<section id="unloadedGate" class="panel unloaded-gate" aria-live="polite"><div class="gate-icon">↑</div><h2>データが読み込まれていません</h2><p>利用目的を選び、共有フォルダから<strong>最新版のデータZIP</strong>を読み込んでください。</p><label class="mode-gate-choice">利用目的 <select id="gateModeSelect"><option value="edit">① 担当データを編集する（自分のZIP）</option><option value="all">② 全社データを閲覧・集計する（必要なZIP一式）</option></select></label><p id="gateModeHelp" class="mode-gate-help">担当のZIPだけを読み込み、登録・編集・保存します。</p><button class="btn btn-primary" id="gateImportBtn">↑ データZIPを読み込む</button>
+<div class="gate-admin-action"><button class="btn btn-soft" id="gatePasswordChange" type="button">⚙ 管理者設定・パスワード変更</button><span class="small-muted">データZIPを読み込む前でも設定できます。</span></div><p class="gate-foot">営業担当者は自分の個別ZIPを1個だけ選択します。<br>初期ZIPや古いZIPは最新とは限りません。CSVを個別に開く必要はありません。<br>未読込を「0室」「0件」とは表示しません。</p></section>
+<section id="view-dashboard" class="view active">
+<div class="control-strip"><div class="control-group"><label>会議基準日（火曜日）<input type="date" id="meetingDate"></label><button id="prevTuesday" class="btn btn-soft">前週</button><button id="nextTuesday" class="btn btn-soft">翌週</button></div><div class="control-group"><label>事業所 <select id="dashboardFacility"></select></label><span class="small-muted" id="periodLabel"></span></div></div>
+<section id="meetingDock" class="panel meeting-dock" hidden><div class="panel-heading"><div><h2>営業会議｜確認したデータを実績確定</h2><div class="small-muted">事業所・営業・本部ZIPを読込済みの状態で会議を行い、承認した14事業所の数値を固定します。再読込後は承認し直してください。</div></div><span class="tiny-badge" id="meetingLockStatus">未承認</span></div><div id="meetingLockDetails" class="small-muted">まだ会議用データを固定していません。</div><div class="meeting-dock-actions"><button class="btn btn-soft" id="meetingFreezeBtn">① 会議で承認したデータを固定</button><button class="btn btn-primary" id="dashboardConfirmBtn" disabled>② 固定した週次実績を確定</button><button class="btn btn-plain" id="meetingUnfreezeBtn" disabled>固定を解除する</button></div><p class="footnote">確定後は本部ZIPを出力し、手動で「最新データ」フォルダに配置してください。画面上の確定は共有サーバーへの保存ではありません。</p></section>
+<div class="section-kicker"><span class="step">01</span> 上段エリア <span>全社KPI</span></div>
+<div class="kpi-grid"><div class="panel kpi"><span class="kpi-accent blue"></span><div class="kpi-title">全体現在入居率 <span class="hint" title="入居中・退居予定を稼働扱いとして集計">ⓘ</span></div><div class="kpi-main"><strong id="kpiOccupancy">—</strong><span id="kpiArrow" class="kpi-change">—</span><div id="occupancyRing" class="ring" aria-hidden="true"></div></div><div class="small-muted" id="kpiOccupancyNote">読み込み済みの最新居室データから算定</div></div>
+<div class="panel kpi"><span class="kpi-accent orange"></span><div class="kpi-title">全体稼働室数</div><div class="big-value" id="kpiOccupied">— / —</div><div class="small-muted">入居中＋退居予定 / 登録総室数</div></div>
+<div class="panel kpi"><span class="kpi-accent gold"></span><div class="kpi-title">先週火曜時点の空室数 <span class="hint" title="週次確定記録がある場合のみ表示">ⓘ</span></div><div class="big-value" id="kpiPrevVacant">—</div><div class="small-muted" id="kpiPrevNote">確定スナップショットを参照</div></div></div>
+<div class="kpi-grid month-kpis" aria-label="当月実績">
+<div class="panel kpi"><div class="kpi-title">当月新規入居者 累計</div><div class="big-value" id="kpiMonthAdmissions">—</div><div class="small-muted">居室入居日・ナーシング入居履歴から集計</div></div>
+<div class="panel kpi"><div class="kpi-title">当月退居者 累計</div><div class="big-value" id="kpiMonthExits">—</div><div class="small-muted">退居履歴の実退居日から集計</div></div>
+<div class="panel kpi"><div class="kpi-title">当月見学 累計</div><div class="big-value" id="kpiMonthVisits">—</div><div class="small-muted">当月の見学予定・実施（中止・延期は除外）</div></div>
+<div class="panel kpi"><div class="kpi-title">当月外回り営業訪問 累計</div><div class="big-value" id="kpiMonthSalesVisits">—</div><div class="small-muted">当月実施した訪問活動の件数</div></div>
+</div>
+<div class="section-kicker"><span class="step">02</span> 中段エリア <span>事業所別比較・週間の動き</span></div>
+<div class="mid-grid"><div class="panel chart-panel"><div class="panel-heading"><h2>事業所別 稼働室数・空室数</h2><div class="legend"><span class="dot green"></span>稼働室数 <span class="dot amber"></span>空室数</div></div><div class="chart-list" id="facilityBars"></div></div>
+<div class="panel chart-panel"><div class="panel-heading"><h2>事業所別 見学予定・実施数</h2><div class="legend visit-legend"><span class="dot done"></span>実施 <span class="dot waiting"></span>未対応 <span class="dot postponed"></span>延期 <span class="dot cancelled"></span>中止</div></div><div class="small-muted" id="visitWindow"></div><div class="small-muted" id="visitSummary"></div><div class="small-muted" id="visitSourceNote" aria-live="polite"></div><div class="chart-list" id="visitBars"></div><div class="footnote">棒グラフ：見学予定日が対象週に属する履歴を集計。右側の数字は「実施 / 予定」です。期間・対象事業所を変えると自動再計算します。</div></div><div class="panel events-panel wide-panel"><div class="panel-heading"><h2>先週火曜～今週月曜の営業動向</h2><span class="tiny-badge" id="eventCount">—</span></div><div class="small-muted" id="eventsWindow"></div><div class="event-list" id="weeklyEvents"></div></div></div>
+<div class="section-kicker"><span class="step">03</span> 下段エリア <span>月間目標・実績・振り返り</span></div>
+<div class="panel goal-panel"><div class="panel-heading"><h2 id="monthlyTitle">月間目標と実績 <span class="under-review">※管理内容検討中</span></h2><span class="small-muted">会議基準日時点</span></div><div class="table-scroll"><table class="metrics"><thead><tr><th>指標</th><th>月目標</th><th>月実績</th><th>達成率</th><th>前月最終実績</th><th>前月比</th></tr></thead><tbody id="monthlyMetrics"></tbody></table></div><div class="footnote">※「総空室数」の達成判定は、目標以下を達成とする暫定基準です。過去月の数値が未登録の場合、推測値は表示しません。</div></div>
+<div class="panel reflection"><div class="panel-heading"><h2>当月・当週の振り返り</h2><span class="tiny-badge">会議コメント</span></div><textarea id="meetingComment" rows="3" placeholder="例：入居予定の確定、原状回復の遅延、来週の対応方針を記録します。"></textarea><div class="row-right"><button id="saveComment" class="btn btn-soft">コメントをアプリ内で記録</button></div></div>
+</section>
+
+<section id="view-nursing" class="view">
+  <div class="panel work-panel nursing-intro">
+    <div class="panel-heading"><div><h2>ナーシングホーム｜入退居分析</h2><div class="small-muted">対象：倉敷水江・三門。期間は月単位、1～12か月を切替できます。</div></div><span class="tiny-badge">月次分析</span></div>
+    <div class="control-strip nursing-controls"><div class="control-group"><label>事業所 <select id="nursingFacility"><option value="all">倉敷水江＋三門</option><option value="MZ">倉敷水江</option><option value="MK">三門</option></select></label><label>終了月 <input type="month" id="nursingEndMonth"></label><label>表示期間 <select id="nursingDuration"></select></label></div></div>
+    <div class="data-note warning" id="nursingCoverage" aria-live="polite"></div>
+    <div class="nursing-kpis" id="nursingKpis"></div>
+    <div class="panel-heading"><h2>月別入居・退居件数と入退居率</h2><div class="legend"><span class="dot nursing-in"></span>入居件数 <span class="dot nursing-out"></span>退居件数 <span class="dot nursing-in-line"></span>月間新規入居率 <span class="dot nursing-out-line"></span>月間退居発生率</div></div>
+    <div class="nursing-chart-scroll"><div id="nursingChart" role="img" aria-label="月別入退居件数の棒グラフと率の折れ線グラフ"></div></div>
+    <div class="footnote">月間新規入居率・月間退居発生率＝各月の記録済み入居件数・退居件数 ÷ 現在の登録室数 ×100。通常の居室稼働率とは別指標です。月初の居室数が保存されていないため、過去月の分母には現在の登録室数を使用します。</div>
+    <div class="table-scroll nursing-month-table"><table class="metrics"><thead><tr><th>対象月</th><th>入居件数</th><th>退居件数</th><th>月間新規入居率</th><th>月間退居発生率</th><th>登録室数</th></tr></thead><tbody id="nursingMonthlyRows"></tbody></table></div>
+  </div>
+  <div class="panel work-panel" style="margin-top:17px"><div class="panel-heading"><div><h2>入居実績履歴（補完・訂正）</h2><div class="small-muted">過去の入居者の入居日が居室マスタから失われた場合、こちらに実績を補記します。入居中居室の入居日・退居時に保存した入居日は自動集計対象です。</div></div><button class="btn btn-primary" id="addAdmissionBtn">＋ 入居実績を登録</button></div><div class="table-toolbar"><label>対象 <select id="admissionsFacility"><option value="all">水江・三門</option><option value="MZ">倉敷水江</option><option value="MK">三門</option></select></label><span id="admissionsCount" class="tiny-badge"></span><span class="small-muted">履歴CSV（admission.csv）を担当事業所ZIPに含めて保存します。</span></div><div class="table-scroll large-table"><table class="data-table" id="admissionsTable"></table></div></div>
+</section>
+<section id="view-rooms" class="view"><div class="panel work-panel"><div class="panel-heading"><div><h2>部屋状態管理マスタ</h2><div class="small-muted">A～G列に対応。8段階ステータスと予定日・介護度を管理します。</div></div><button id="addRoomBtn" class="btn btn-primary">＋ 居室を登録</button></div><div class="data-note warning"><strong>退居予定日が到来した居室（自動検出）</strong><p>日付到来だけで空室にはしません。実際の退居を確認してから、一括確定してください。処理後はZIPの出力・配置が必要です。</p><div id="dueDepartures"></div></div><div class="table-toolbar"><label>対象事業所 <select id="roomsFacility"></select></label><span id="roomsCount" class="tiny-badge"></span><span class="small-muted">見出しクリックで並び替え／各列直下で絞り込み</span></div><div class="table-scroll large-table"><table class="data-table" id="roomsTable"></table></div></div></section>
+<section id="view-exits" class="view"><div class="panel work-panel"><div class="panel-heading"><div><h2>退居履歴・原状回復状況</h2><div class="small-muted">退居履歴 A～H列の情報を継承。入居可のみ強調表示します。</div></div><button id="addExitBtn" class="btn btn-primary">＋ 退居履歴を登録</button></div><div class="table-toolbar"><label>対象事業所 <select id="exitsFacility"></select></label><span id="exitsCount" class="tiny-badge"></span><span class="small-muted">部屋番号未記録の履歴は推測で結び付けません</span></div><div class="table-scroll large-table"><table class="data-table" id="exitsTable"></table></div></div></section>
+<section id="view-leads" class="view"><div class="panel work-panel"><div class="panel-heading"><div><h2>見学対応案件・進捗管理</h2><div class="small-muted">営業進捗に加え、終了区分と終了時の進捗を記録します。紹介会社・申込書・社内申請日にも対応。</div></div><button id="addLeadBtn" class="btn btn-primary">案件を登録</button></div><div class="table-toolbar"><label>表示 <select id="leadMode"><option value="active">進行中案件のみ</option><option value="closed">終了案件のみ</option><option value="deleted">削除済み案件のみ</option></select></label><label>案件担当者名・ID <input id="leadOwnerFilter" placeholder="例：田中" value=""></label><span id="leadsCount" class="tiny-badge"></span></div><div class="table-scroll large-table"><table class="data-table" id="leadsTable"></table></div></div>
+<div class="panel work-panel visits-panel"><div class="panel-heading"><div><h2>見学予定・実施履歴</h2><div class="small-muted">未対応（予定）の見学だけを表示します。登録・変更・実施記録は上の「見学対応案件・進捗管理」から行ってください。</div></div></div><div class="table-toolbar"><span id="visitsCount" class="tiny-badge"></span><span class="small-muted">未対応の見学予定のみ表示／並び替え・絞り込み対応。見学日・対応状況は案件の編集画面で変更できます。</span></div><div class="table-scroll large-table"><table class="data-table" id="visitsTable"></table></div></div></section>
+<section id="view-salesvisits" class="view"><div class="panel work-panel">
+ <div class="panel-heading"><div><h2>営業訪問・実績管理</h2><p class="small-muted">訪問先1か所への外回り活動を1件として記録。見学対応案件とは別のデータです。営業担当者ZIPへ保存します。</p></div><span id="salesVisitsCount" class="tiny-badge">—</span></div>
+ <div class="table-toolbar"><label>訪問先・担当者検索 <input id="salesVisitFilter" placeholder="名称・担当者・活動内容"></label><label>対象月 <input id="salesVisitMonth" type="month"></label><label>表示 <select id="salesVisitDisplay"><option value="active">有効な記録</option><option value="deleted">削除済み記録</option><option value="all">全記録</option></select></label></div>
+ <div class="table-scroll"><table class="data-table"><thead><tr><th>操作</th><th>実施日</th><th>担当者</th><th>訪問先</th><th>分類</th><th>対応結果</th><th>活動内容</th><th>次回対応予定日</th></tr></thead><tbody id="salesVisitsRows"></tbody></table></div>
+ </div><div class="panel work-panel" style="margin-top:16px" id="salesVisitEditorPanel"><div class="panel-heading"><h2 id="salesVisitFormTitle">営業訪問を登録</h2><button id="salesVisitFormReset" class="btn btn-soft" type="button">新規入力へ戻す</button></div>
+ <p class="small-muted" id="salesVisitReadOnlyNote">編集には自分の営業担当者ZIPを読み込んでください。</p>
+ <form id="salesVisitForm" class="form-grid">
+ <label class="form-field">訪問実施日 * <input type="date" id="svDate" required></label>
+ <label class="form-field">営業担当者（内部IDで固定）<input id="svOwner" readonly></label>
+ <label class="form-field">訪問先分類 * <select id="svCategory"><option>病院</option><option>居宅</option><option>地域包括</option><option>紹介会社</option><option>その他</option></select></label>
+ <label class="form-field">訪問先キーワード検索 <input id="svSearch" placeholder="例：倉敷／ケアプラン／病院" autocomplete="off"></label>
+ <div class="form-field full"><div class="small-muted">候補をクリックして選択（最大25件）。未登録先は下の欄へ仮入力してください。</div><div id="svSuggestions" class="choice-list"></div></div>
+ <label class="form-field full">選択した訪問先 * <input id="svChosen" readonly placeholder="訪問先マスタから選択してください"></label>
+ <label class="form-field full">未登録訪問先の仮入力（候補にない場合のみ）<input id="svManual" placeholder="正式マスタ未登録の場合は名称を直接入力"></label>
+ <label class="form-field full">活動内容 * <textarea id="svActivity" rows="3" required></textarea></label>
+ <label class="form-field">対応結果 * <select id="svResult"><option>担当者と面談</option><option>資料手渡しのみ</option><option>不在・資料投函</option><option>その他</option></select></label>
+ <label class="form-field">面談相手（任意）<input id="svContact"></label>
+ <label class="form-field">訪問目的（任意）<select id="svPurpose"><option value="">未選択</option><option>新規開拓</option><option>定期訪問</option><option>空室案内</option><option>紹介依頼</option><option>その他</option></select></label>
+ <label class="form-field">次回対応予定日（任意）<input id="svNextDate" type="date"></label>
+ <label class="form-field">同行者（任意）<input id="svCompanions" placeholder="同行者は別件として登録しません"></label>
+ <label class="form-field full">次回対応・備考（任意）<textarea id="svNextAction" rows="2"></textarea></label>
+ <div class="form-field full"><button id="svSave" class="btn btn-primary" type="submit">営業訪問をアプリ内に記録する</button><p class="footnote">登録後は「編集内容を保存用ZIPに出力」して共有サーバーへ配置してください。このボタンだけでは保存完了しません。</p></div>
+ </form></div></section>
+<section id="view-destinations" class="view"><div class="panel work-panel"><div class="panel-heading"><div><h2>訪問先マスタ管理</h2><p class="small-muted">共通460件をアプリ内に同梱。名称・分類・有効状態は管理画面で変更し、更新ファイルの差替えで全社へ反映します。</p></div><span id="masterCount" class="tiny-badge">—</span></div>
+<div class="table-toolbar"><label>分類 <select id="masterFilterCategory"><option value="all">すべて</option><option>病院</option><option>居宅</option><option>地域包括</option><option>紹介会社</option><option>その他</option></select></label><label>キーワード <input id="masterFilter" placeholder="名称・ID検索"></label><label><input type="checkbox" id="masterShowInactive">無効を表示</label><span class="small-muted">検索結果は先頭100件を表示</span></div>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>管理</th><th>ID</th><th>訪問先名</th><th>分類</th><th>状態</th><th>確認状況</th></tr></thead><tbody id="masterRows"></tbody></table></div></div>
+<div class="panel work-panel" style="margin-top:16px"><h2>訪問先を追加・編集</h2><p class="small-muted" id="masterEditNote">本部ZIPを担当編集モードで読み込んだ場合のみ更新できます。更新後はマスタファイルを出力してください。</p>
+<form id="masterForm" class="form-grid"><label class="form-field">訪問先ID <input id="masterId" readonly placeholder="新規登録時は自動発番"></label><label class="form-field">分類 * <select id="masterCategory"><option>病院</option><option>居宅</option><option>地域包括</option><option>紹介会社</option><option>その他</option></select></label><label class="form-field full">訪問先名称 * <input id="masterName" required></label><div class="form-field full"><div class="data-actions"><button id="masterSave" class="btn btn-primary" type="submit">追加・変更を反映</button><button id="masterReset" class="btn btn-soft" type="button">新規入力に戻す</button><button id="masterExport" class="btn btn-plain" type="button">↓ 更新用マスタファイルを出力</button></div></div></form>
+<p class="footnote" id="masterSaveStatus">アプリ内での変更は、マスタファイルの出力と共有サーバーでの差し替えを行うまで他端末には反映されません。</p></div></section>
+<section id="view-meeting" class="view"><div class="two-cols"><div class="panel settings-panel"><h2>月間目標の登録</h2><p class="small-muted">問い合わせ数・空床数の月目標を登録します。未登録項目はダッシュボードに「—」と表示します。</p><label>対象月 <input type="month" id="targetMonth"></label><label>問い合わせ数・月目標 <input type="number" id="targetInquiry" min="0" placeholder="未設定"></label><label>空床数計・月目標 <input type="number" id="targetVacant" min="0" placeholder="未設定"></label><button class="btn btn-primary" id="saveTarget">月間目標を記録する</button></div>
+<div class="panel settings-panel"><h2>火曜会議の確定記録</h2><p class="small-muted">会議基準日・登録済みの最新マスタと見学履歴から集計し、居室実績と見学の予定・実施・未対応・延期・中止を同時に週次確定します。過去の時点を自動復元する機能ではありません。</p><label>確定対象の火曜日 <input type="date" id="snapshotDate"></label><div id="snapshotOverview" class="snapshot-overview"></div><button class="btn btn-primary" id="saveSnapshot">この火曜日の実績を確定記録</button><p class="footnote">見学数が全社で0件の場合も確認します。既存の同日記録を上書きする場合は確認を表示します。確定後は「編集内容を保存用ZIPに出力」し、共有フォルダへコピーしてください。</p></div></div>
+<div class="panel work-panel" style="margin-top:16px"><div class="panel-heading"><h2>登録済み週次確定記録</h2><span id="snapshotCount" class="tiny-badge"></span></div><div class="table-scroll"><table class="data-table" id="snapshotsTable"></table></div></div></section>
+<section id="view-data" class="view"><div class="panel work-panel"><h2>データ読込・保存・バックアップ（ファイル共有サーバー対応）</h2>
+<p>ネットワーク上のフォルダ接続APIを使用しない方式です。CSVを個別に開く必要はありません。ZIPを通常のファイル選択画面で読み込み、編集後はZIPをダウンロードします。</p>
+<div class="data-actions">
+<button class="btn btn-primary" id="importZipButton">↑ データZIPを読込（複数選択可）</button><input type="file" id="importZipInput" accept=".zip,application/zip" multiple hidden>
+<button class="btn btn-soft" id="folderReadOnly">▤ dataフォルダ一括読込（対応時のみ）</button><input type="file" id="folderReadOnlyInput" webkitdirectory directory multiple hidden>
+<button class="btn btn-primary" id="dataSave" disabled>↓ 編集内容を保存用ZIPに出力</button>
+
+<button class="btn btn-danger-outline" id="dataClear" disabled>読込データをクリア</button>
+</div>
+<div class="data-note warning"><strong>クリア操作について</strong><p>クリアはこのブラウザ内の読込データ・未保存編集・読込ファイル履歴を破棄します。共有サーバー内のZIPファイルは削除しません。変更をZIP出力・配置していない場合、その変更は失われます。</p></div>
+<div class="data-note warning"><strong>重要：共有サーバーへの自動上書きは行いません</strong><p>Chrome・Edgeの標準ファイル選択／ダウンロード機能のみを使用します。保存用ZIPは通常「ダウンロード」に出力されます。担当者がWindowsエクスプローラーで許可された共有フォルダに配置し、古い担当ZIPを世代管理してください。ZIPを書き出しただけでは他の担当者の画面には反映されません。</p></div>
+<div class="data-note"><strong>推奨する使い方</strong><p>① 各担当者は自施設／自分の営業担当ZIP／本部の最新版ZIPを選択 → ② アプリで編集 → ③「保存用ZIPに出力」 → ④ 生成ZIPを共有フォルダへコピー。全社担当者は14事業所＋営業（各担当者別ZIP）＋本部の最新版ZIPを複数選択して読み込み、ダッシュボードを確認します。CSVはZIP内部で管理されます。旧ver1.12～1.15の単独ZIPと営業まとめZIPを取り込めます。全社統合ZIPは通常読込・出力を廃止しました。</p><p>ZIP名：<code>20261029_1735_入居率管理_KN_ver1.17b.zip</code> 等。内部CSVは <code>data/facilities/KN/room.csv</code>、世代用CSVは <code>data/history/20261029_1735_room_KN.csv</code> 等です。</p></div>
+<div class="data-note"><strong>異なる版が重複した場合</strong><p>旧「複数担当ZIP」は移行用の世代管理へ保管し、新しい担当者別ZIPで運用してください。同じ担当IDのCSVが他ZIPと重複した場合は、最新を勝手に選ばず読込を停止します。各事業所・営業担当・本部ごとに正本とするZIPを1つに絞ってください。</p></div>
+<div class="data-note warning"><strong>情報保護と更新競合</strong><p>この方式は本人認証・自動排他制御・自動共有バックアップを備えていません。共有フォルダのアクセス権、担当ごとの更新責任、コピー前の最新版確認、別媒体へのバックアップを運用ルールとして設けてください。</p></div>
+<section id="securitySettings" class="data-note security-settings"><h2>セキュリティ設定</h2><p>全社閲覧・会議モードで使用するパスワードを変更します。業務ZIPを読み込んでいなくても、起動画面から設定できます。</p><div class="data-actions"><button class="btn btn-soft" id="dataPasswordChange" type="button">🔑 パスワードを変更</button></div><p class="footnote" id="authConfigNotice">変更用設定ファイルをダウンロードし、管理担当者が <code>js/auth-config.js</code> を手動で差し替えます。ZIPは暗号化されません。</p></section>
+<section id="newSalesOwnerEditor" class="data-note" hidden><strong>営業担当者の新規登録・個別ZIP発行（担当編集モード）</strong><p>案件0件で営業担当者を登録できます。氏名はファイル名に使用しますが、識別・重複検査は内部IDで行います。</p><label>追加する営業担当者氏名 <input id="newSalesOwnerName" placeholder="例：山田 太郎"></label> <button id="createSalesOwner" class="btn btn-soft">新担当者を登録して個別ZIPを作成</button><p class="footnote">新規ZIPは「最新データ」へ配置し、本部の必要営業担当者IDも登録してください。</p></section>
+<section id="requiredSalesEditor" class="data-note" hidden><strong>全社検証に必要な営業担当ZIP（本部担当者のみ編集）</strong><p>営業担当者IDを半角カンマで区切って登録します。例：TEAM,STAFF-A1。担当者を追加した場合は必ず更新してください。</p><input id="requiredSalesIds" type="text" placeholder="TEAM" style="width:min(480px,100%)"> <button id="saveRequiredSales" class="btn btn-soft">必要営業担当IDを登録</button><p class="footnote">本部ZIPへ保存するまで他の職員には反映されません。担当者を一覧から外しても営業案件は削除しません。</p></section><div id="dataInventory" class="inventory"></div><div id="auditSummary" class="inventory"></div></div></section>
+</div><footer>入居率管理アプリ ver1.17b <span>共有サーバー対応・ZIP授受方式 ｜ 配置と版管理は担当者が行ってください</span></footer>
+</main></div>
+<div class="modal-overlay" id="modalOverlay" hidden><div class="modal"><div class="modal-header"><h2 id="modalTitle">編集</h2><button class="modal-close" id="modalClose" aria-label="閉じる">×</button></div><form id="editForm"><div class="form-grid" id="formFields"></div><div class="modal-actions"><button type="button" class="btn btn-soft" id="modalCancel">キャンセル</button><button type="submit" class="btn btn-primary">変更内容を反映</button></div></form></div></div>
+
+<!-- ver1.17b: 読込前認証。業務ZIPの認証ではなく通常操作に対する制限。 -->
+<div class="modal-overlay" id="authOverlay" hidden><div class="modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+<div class="modal-header"><h2 id="authTitle">全社閲覧・会議｜パスワード認証</h2><button type="button" class="modal-close" id="authClose" aria-label="キャンセル">×</button></div>
+<form id="authLoginForm"><p class="auth-intro">全社データの読込には、閲覧用パスワードが必要です。担当編集モードではパスワードは不要です。</p>
+<label class="auth-field">パスワード<input id="authPassword" type="password" autocomplete="off" required placeholder="パスワードを入力" maxlength="256"></label>
+<p id="authLoginMessage" class="auth-feedback" role="status" aria-live="polite"></p>
+<div class="modal-actions"><button type="button" class="btn btn-soft" id="authCancel">キャンセル</button><button class="btn btn-primary" id="authSubmit" type="submit">認証する</button></div></form>
+<div id="authLoginSuccess" hidden><p class="auth-success-message">パスワードの認証に成功しました。次に全社データを選択してください。</p><div class="modal-actions auth-wrap-actions"><button class="btn btn-primary" id="authSelectZip" type="button">ZIPを選択して読み込む</button></div><p class="footnote">ZIPは従来どおり非暗号化です。このPWは画面上の通常操作を制限するものです。</p></div>
+</div></div>
+<!-- ver1.17b: 全社PW変更。書出しと共有ファイルの反映は別工程。 -->
+<div class="modal-overlay" id="passwordChangeOverlay" hidden><div class="modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="passwordChangeTitle">
+<div class="modal-header"><h2 id="passwordChangeTitle">管理者設定・パスワード変更</h2><button type="button" class="modal-close" id="passwordChangeClose" aria-label="閉じる">×</button></div>
+<form id="passwordChangeForm"><p class="auth-intro">現在のパスワードを確認し、変更用設定ファイルを作成します。データZIPの読込は必要ありません。</p>
+<label class="auth-field">現在のパスワード<input id="currentPassword" type="password" autocomplete="off" required maxlength="256"></label>
+<label class="auth-field">新しいパスワード（15文字以上）<input id="newPassword" type="password" autocomplete="new-password" required maxlength="256"></label>
+<label class="auth-field">新しいパスワード（確認用）<input id="newPasswordConfirm" type="password" autocomplete="new-password" required maxlength="256"></label>
+<p id="passwordChangeMessage" class="auth-feedback" role="status" aria-live="polite"></p>
+<div class="modal-actions"><button type="button" class="btn btn-soft" id="passwordChangeCancel">キャンセル</button><button type="submit" class="btn btn-primary" id="passwordChangeSubmit">変更用設定ファイルを出力</button></div>
+</form><div id="passwordChangeDone" hidden class="auth-done"><strong>変更用ファイルをダウンロードしました。</strong><p>この時点では共有アプリのPWはまだ変更されていません。</p><ol><li>旧 <code>js/auth-config.js</code> をバックアップ</li><li>ダウンロードした <code>auth-config.js</code> に手動で差し替え</li><li>アプリを再起動し、新PWが有効か確認</li></ol><p class="auth-warning">差替え前は旧PWで動作します。PW設定ファイルが欠落・破損すると全社読込は許可されません。</p><button type="button" class="btn btn-primary" id="passwordChangeFinish">閉じる</button></div>
+</div></div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/auth-config.js"></script><script src="js/auth.js"></script><script src="js/seed.js"></script><script src="js/destination_master.js"></script><script src="js/csv.js"></script><script src="js/domain.js"></script><script src="js/storage.js"></script><script src="js/links.js"></script><script src="js/nursing.js"></script><script src="js/app.js"></script></body></html>
